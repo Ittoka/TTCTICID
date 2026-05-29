@@ -1,0 +1,38 @@
+name: Core Firmware Compilation Check
+
+on:
+  push:
+    branches: [ "main" ]       # Runs every time you push code to the main branch
+  pull_request:
+    branches: [ "main" ]       # Runs whenever a pull request is opened against main
+  workflow_dispatch:            # Allows you to click a button in the UI to run manually
+
+env:
+  # Changing this single variable shifts your entire cloud compiler framework version
+  ESP_IDF_VERSION: v5.5.4
+  TARGET_CHIP: esp32s3
+
+jobs:
+  compile_project:
+    name: ESP-IDF Build Target
+    runs-on: ubuntu-latest
+
+    steps:
+    # Step 1: Download your repository code onto the GitHub runner machine
+    - name: Checkout Code
+      uses: actions/checkout@v4
+      with:
+        submodules: 'recursive' # Automatically initializes any tracked Git submodules
+
+    # Step 2: Pass your workspace context inside Espressif's Docker engine to compile
+    - name: Build using Espressif Container
+      run: |
+        docker run --rm \
+          -v ${{ github.workspace }}:/project \
+          -w /project \
+          espressif/idf:${{ env.ESP_IDF_VERSION }} \
+          bash -c "
+            git config --global --add safe.directory /project && \
+            idf.py set-target ${{ env.TARGET_CHIP }} && \
+            idf.py build
+          "
